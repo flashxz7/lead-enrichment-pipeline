@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Processing</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f8f9fb;
+            color: #1a1a1a;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 48px 40px;
+            width: 100%;
+            max-width: 480px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+            text-align: center;
+        }
+
+        .check {
+            width: 56px;
+            height: 56px;
+            background: #ecfdf5;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+        }
+
+        .check svg {
+            width: 28px;
+            height: 28px;
+            stroke: #10b981;
+            fill: none;
+            stroke-width: 2.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        p {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        p strong {
+            color: #1a1a1a;
+        }
+
+        a {
+            display: inline-block;
+            margin-top: 28px;
+            font-size: 14px;
+            color: #3b82f6;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        a:hover { text-decoration: underline; }
+
+        .progress {
+            margin-top: 22px;
+            height: 10px;
+            background: #eef2ff;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress > div {
+            height: 100%;
+            width: 0%;
+            background: #3b82f6;
+            transition: width 0.2s ease;
+        }
+
+        .status {
+            margin-top: 12px;
+            font-size: 13px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="check">
+            <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </div>
+        <h1>Enrichment started</h1>
+        <p>
+            We're pulling website data, search results, and news for each company,
+            then running AI analysis. The enriched CSV will be sent to
+            <strong>{{ email }}</strong> in a few minutes.
+        </p>
+        <div class="progress" aria-label="progress">
+            <div id="progress-bar"></div>
+        </div>
+        <div id="status" class="status">Preparing...</div>
+        <a href="/">Upload another</a>
+    </div>
+    <script>
+        const jobId = "{{ job_id }}";
+        const statusEl = document.getElementById("status");
+        const barEl = document.getElementById("progress-bar");
+
+        async function pollStatus() {
+            try {
+                const resp = await fetch(`/status/${jobId}`, { cache: "no-store" });
+                if (!resp.ok) throw new Error("status error");
+                const data = await resp.json();
+                const pct = data.total ? Math.round((data.completed / data.total) * 100) : 0;
+                barEl.style.width = `${pct}%`;
+
+                if (data.status === "completed") {
+                    statusEl.textContent = `Complete. Email sent to ${data.recipient}.`;
+                    return;
+                }
+                if (data.status === "failed") {
+                    statusEl.textContent = `Failed: ${data.error || "Unknown error"}.`;
+                    return;
+                }
+                statusEl.textContent = `Processing ${data.completed} of ${data.total} (${pct}%).`;
+            } catch (err) {
+                statusEl.textContent = "Checking progress...";
+            }
+            setTimeout(pollStatus, 2000);
+        }
+
+        pollStatus();
+    </script>
+</body>
+</html>
